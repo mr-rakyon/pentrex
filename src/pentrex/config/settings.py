@@ -1,12 +1,12 @@
 import os
 from typing import Union
 
-VERSION = "5.3"
+VERSION = "5.4"
 MIN_PYTHON_VERSION = (3, 10)
 DEFAULT_TIMEOUT = 5
 MAX_THREADS = 15
 MAX_HISTORY = 1000
-UPDATE_URL = "https://api.github.com/repos/mr-rakyon/pentrex/releases/latest"
+UPDATE_URL = "https://api.github.com/repos/mr-rakyon/pentrex/releases"
 
 _SETTINGS_DIR = os.path.dirname(os.path.abspath(__file__))
 BASE_DIR = os.path.normpath(os.path.join(_SETTINGS_DIR, "..", "..", ".."))

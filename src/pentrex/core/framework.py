@@ -445,7 +445,9 @@ System:
             return CommandResult(CommandStatus.SUCCESS, "")
         if args[0] == "install":
             if Confirm.ask("[yellow]Download and install latest version?[/]"):
-                return CommandResult(CommandStatus.SUCCESS, "[green]Update installed! Restart to apply.[/]")
+                ok = self.update_manager.install()
+                if ok:
+                    return CommandResult(CommandStatus.SUCCESS, "")
             return CommandResult(CommandStatus.INFO, "Update cancelled")
         return CommandResult(CommandStatus.ERROR, "Invalid usage. See 'help update'")
 
