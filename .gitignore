@@ -1,0 +1,51 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+*.egg
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Virtual environment
+envtx/
+venv/
+.venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Project specific
+logs/
+cache/
+config.ini
+.pentrex/
+*.pkl
+History/
+reports/
+
+# Temp
+temp_scan-*.csv
+*.cap
+*.hccapx
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Downloads
+Downloads/
+Download/

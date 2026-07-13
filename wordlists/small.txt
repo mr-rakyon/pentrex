@@ -1,0 +1,5 @@
+admin
+test
+dev
+stage
+prod
