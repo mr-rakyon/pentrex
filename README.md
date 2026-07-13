@@ -1,6 +1,6 @@
 # PenTrex_1TX Framework
 
-> Ultimate Security Testing Platform — Modular, Extensible, Professional
+> Modular penetration testing framework — Cross-platform CLI for DNS recon, subdomain enumeration, port scanning, and LAN discovery
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue)](https://python.org)
 [![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
