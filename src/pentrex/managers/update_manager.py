@@ -1,18 +1,78 @@
 import threading
 import logging
+import re
 import tempfile
 import os
+import shutil
 import subprocess
 import sys
+import zipfile
+from pathlib import Path
 from typing import Optional
 
 import requests
 from packaging import version as version_parse
+from rich.progress import (
+    Progress, BarColumn, DownloadColumn,
+    TransferSpeedColumn, TextColumn, TimeRemainingColumn,
+)
 
-from pentrex.config.settings import VERSION, UPDATE_URL, DEFAULT_TIMEOUT
+from pentrex.config.settings import VERSION, UPDATE_URL, DEFAULT_TIMEOUT, BASE_DIR, SRC_DIR
 from pentrex.ui.console import console
 
 logger = logging.getLogger("PenTrex")
+
+
+def _download_zip(url: str) -> str:
+    """Download a file with progress bar, return path to temp zip."""
+    tmp_zip = tempfile.mktemp(suffix=".zip")
+    resp = requests.get(url, stream=True, timeout=30)
+    resp.raise_for_status()
+    total = int(resp.headers.get("content-length", 0))
+    progress_cols = [
+        TextColumn("[cyan]Downloading..."),
+        BarColumn(),
+        DownloadColumn(),
+        TransferSpeedColumn(),
+        TimeRemainingColumn(),
+    ]
+    with Progress(*progress_cols, console=console) as prog:
+        task = prog.add_task("", total=total)
+        with open(tmp_zip, "wb") as f:
+            for chunk in resp.iter_content(chunk_size=8192):
+                f.write(chunk)
+                prog.update(task, advance=len(chunk))
+    return tmp_zip
+
+
+def _copy_tree(src: Path, dst: Path) -> None:
+    """Copy directory tree, overwriting existing files."""
+    skip = {"venv", ".venv", "__pycache__", ".git", ".egg-info", "node_modules"}
+    for item in src.iterdir():
+        if item.name in skip or item.suffix in (".pyc", ".pyo"):
+            continue
+        dest = dst / item.name
+        if item.is_dir():
+            if dest.exists():
+                shutil.rmtree(dest, ignore_errors=True)
+            shutil.copytree(item, dest, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        else:
+            shutil.copy2(item, dest)
+
+
+def _update_version_in_file(filepath: str, new_ver: str) -> None:
+    """Update VERSION constant in a Python file."""
+    with open(filepath, encoding="utf-8") as f:
+        content = f.read()
+    content = re.sub(
+        r'^VERSION\s*=\s*["\']([^"\']+)["\']',
+        f'VERSION = "{new_ver}"',
+        content,
+        count=1,
+        flags=re.MULTILINE,
+    )
+    with open(filepath, "w", encoding="utf-8") as f:
+        f.write(content)
 
 
 class UpdateManager:
@@ -106,20 +166,37 @@ class UpdateManager:
             console.print("[red]No downloadable archive in this release.[/]")
             return False
 
+        tmp_dir = None
         try:
-            r = requests.get(zipball_url, timeout=30)
-            r.raise_for_status()
-            tmp = tempfile.mktemp(suffix=".zip")
-            with open(tmp, "wb") as f:
-                f.write(r.content)
-            subprocess.check_call(
-                [sys.executable, "-m", "pip", "install", "--upgrade", tmp],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
+            tmp_zip = _download_zip(zipball_url)
+
+            with console.status("[yellow]Extracting..."):
+                tmp_dir = tempfile.mkdtemp()
+                with zipfile.ZipFile(tmp_zip) as z:
+                    z.extractall(tmp_dir)
+                os.remove(tmp_zip)
+                inner = list(Path(tmp_dir).iterdir())[0]
+
+            with console.status("[yellow]Installing update..."):
+                _copy_tree(inner, Path(BASE_DIR))
+
+            settings_path = os.path.join(SRC_DIR, "pentrex", "config", "settings.py")
+            _update_version_in_file(settings_path, latest_ver)
+
+            proc = subprocess.run(
+                [sys.executable, "-m", "pip", "install", "-e", ".", "--no-deps"],
+                cwd=BASE_DIR, capture_output=True,
             )
-            os.remove(tmp)
-            console.print(f"[green]Updated to v{latest_ver}! Restart to apply.[/]")
+            if proc.returncode != 0:
+                console.print(f"[green]Updated to v{latest_ver}! Restart to apply.[/]")
+                console.print("[yellow]Run after close: pip install -e . --no-deps[/]")
+            else:
+                console.print(f"[green]Updated to v{latest_ver}! Restart to apply.[/]")
+
             return True
         except Exception as e:
-            console.print(f"[red]Installation failed: {e}[/]")
+            console.print(f"[red]Update failed: {e}[/]")
             return False
+        finally:
+            if tmp_dir and os.path.isdir(tmp_dir):
+                shutil.rmtree(tmp_dir, ignore_errors=True)
