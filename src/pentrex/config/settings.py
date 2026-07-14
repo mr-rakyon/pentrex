@@ -1,7 +1,7 @@
 import os
 from typing import Union
 
-VERSION = "5.4"
+VERSION = "5.6"
 MIN_PYTHON_VERSION = (3, 10)
 DEFAULT_TIMEOUT = 5
 MAX_THREADS = 15
